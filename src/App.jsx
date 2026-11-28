@@ -108,6 +108,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     return (new Date(Date.now() - tzOffset)).toISOString().split('T')[0];
   });
   const [paymentMethod, setPaymentMethod] = useState('โอน');
+  const [rolloverNextMonth, setRolloverNextMonth] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState('');
   const [selectedIncomeAccountId, setSelectedIncomeAccountId] = useState('');
   const [selectedSourceAccountId, setSelectedSourceAccountId] = useState('');
@@ -270,16 +271,13 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     }
   }, [memo, type, CATEGORIES]);
 
-  const getCycleMonth = (dateString, isCC) => {
+  const getCycleMonth = (dateString, isCC, isRollover) => {
     const d = new Date(dateString);
     const localYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    if (!isCC) return localYYYYMM;
-    if (d.getDate() >= 20) {
-      const nextM = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-      const mm = String(nextM.getMonth() + 1).padStart(2, '0');
-      return `${nextM.getFullYear()}-${mm}`;
-    }
-    return localYYYYMM;
+    if (!isCC || !isRollover) return localYYYYMM;
+    const nextM = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    const mm = String(nextM.getMonth() + 1).padStart(2, '0');
+    return `${nextM.getFullYear()}-${mm}`;
   };
 
   const tzOffset = (new Date()).getTimezoneOffset() * 60000;
@@ -289,13 +287,12 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     return transactions.filter(t => {
       const d = new Date(t.date);
       const calendarYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const ccBillYYYYMM = getCycleMonth(t.date, true);
+      const isCC = t.paymentMethod === 'บัตรเครดิต' || t.paymentMethod === 'ช้อปปี้';
+      const effectiveMonth = (t.type === 'expense' && isCC)
+        ? getCycleMonth(t.date, true, !!t.rolloverNextMonth)
+        : calendarYYYYMM;
 
-      if (t.type === 'expense' && t.paymentMethod === 'บัตรเครดิต') {
-        return ccBillYYYYMM === viewMonth;
-      } else {
-        return calendarYYYYMM === viewMonth;
-      }
+      return effectiveMonth === viewMonth;
     });
   }, [transactions, viewMonth]);
 
@@ -303,7 +300,13 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     return transactions.filter(t => {
       const d = new Date(t.date);
       const calendarYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return calendarYYYYMM === viewMonth;
+      const isCC = t.paymentMethod === 'บัตรเครดิต' || t.paymentMethod === 'ช้อปปี้';
+      const effectiveMonth = (t.type === 'expense' && isCC)
+        ? getCycleMonth(t.date, true, !!t.rolloverNextMonth)
+        : calendarYYYYMM;
+
+      // แสดงรายการที่นับในรอบบิลนี้ หรือรายการที่เกิดขึ้นในเดือนนี้ (แม้จะยกยอดไปรอบหน้า)
+      return effectiveMonth === viewMonth || calendarYYYYMM === viewMonth;
     }).sort((a, b) => new Date(b.date) - new Date(a.date));
   }, [transactions, viewMonth]);
 
@@ -511,7 +514,8 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
             summary[m].project += t.amount;
           } else {
             const d = new Date(t.date);
-            if (d.getDate() >= 20) {
+            const calYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            if (calYYYYMM < viewMonth) {
               summary[m].fromPrevMonth += t.amount;
             } else {
               summary[m].fromCurrentMonth += t.amount;
@@ -530,15 +534,15 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
       }
     });
     return summary;
-  }, [filteredTransactions]);
+  }, [filteredTransactions, viewMonth]);
 
-  // รายจ่ายบัตรเครดิต/ช้อปปี้ วันที่ 20+ ของเดือนที่กำลังดู (ทบไปรอบบิลถัดไป)
+  // รายจ่ายบัตรเครดิต/ช้อปปี้ ของเดือนที่กำลังดู ที่เลือกยกยอดไปรอบบิลถัดไป
   const nextCycleCCExpense = useMemo(() => {
     return transactions.filter(t => {
       if (t.type !== 'expense' || t.paymentMethod !== 'บัตรเครดิต' || t.projectId) return false;
       const d = new Date(t.date);
       const calYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return calYYYYMM === viewMonth && d.getDate() >= 20;
+      return calYYYYMM === viewMonth && !!t.rolloverNextMonth;
     }).reduce((sum, t) => sum + t.amount, 0);
   }, [transactions, viewMonth]);
 
@@ -547,7 +551,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
       if (t.type !== 'expense' || t.paymentMethod !== 'ช้อปปี้' || t.projectId) return false;
       const d = new Date(t.date);
       const calYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return calYYYYMM === viewMonth && d.getDate() >= 20;
+      return calYYYYMM === viewMonth && !!t.rolloverNextMonth;
     }).reduce((sum, t) => sum + t.amount, 0);
   }, [transactions, viewMonth]);
 
@@ -610,6 +614,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     setSelectedTargetAccountId(tx.type === 'transfer' ? (tx.targetAccountId || '') : '');
     setExpenseType(tx.expenseType || 'normal');
     setIncomeType(tx.incomeType || 'normal');
+    setRolloverNextMonth(!!tx.rolloverNextMonth);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -628,7 +633,8 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
       targetAccountId: isIncome ? (selectedIncomeAccountId || null) : (type === 'transfer' ? (selectedTargetAccountId || null) : null),
       sourceAccountId: type === 'transfer' ? (selectedSourceAccountId || null) : ((type === 'expense' && paymentMethod !== 'บัตรเครดิต' && paymentMethod !== 'ช้อปปี้') || type === 'cc_payment' ? (selectedSourceAccountId || null) : null),
       expenseType: type === 'expense' ? (expenseType || 'normal') : null,
-      incomeType: isIncome ? (incomeType || 'normal') : null
+      incomeType: isIncome ? (incomeType || 'normal') : null,
+      rolloverNextMonth: (type === 'expense' && (paymentMethod === 'บัตรเครดิต' || paymentMethod === 'ช้อปปี้')) ? !!rolloverNextMonth : false
     };
 
     if (editingId) {
@@ -637,7 +643,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     } else {
       setTransactions(prev => [newTx, ...prev]);
     }
-    setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal');
+    setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal'); setRolloverNextMonth(false);
   };
 
   const deleteTransaction = (id) => {
@@ -893,7 +899,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
         <h2 className="text-xl font-bold px-4 py-1 bg-slate-800/80 rounded border border-gray-700">รอบบิล {displayMonthStr}</h2>
         <button onClick={() => changeMonth(1)} className="btn-secondary rounded-full p-2"><ChevronRight size={20} /></button>
       </div>
-      <p className="text-center text-xs text-muted mb-6 no-print">* บัตรเครดิต ตัดรอบบิลวันที่ 19 ของทุกเดือน (ยอดวันที่ 20 จะถูกยกยอดไปรอบบิลเดือนถัดไปอัตโนมัติ)</p>
+      <p className="text-center text-xs text-muted mb-6 no-print">* รายจ่ายบัตรเครดิต/ช้อปปี้ คิดตามเดือนที่บันทึกเป็นหลัก (สามารถเลือก "ยกยอดไปรอบบิลเดือนหน้า" ได้ตอนบันทึกรายการ)</p>
 
       {/* Accounts Section — full-width grid of cards */}
       <section className="mb-6 no-print">
@@ -1246,6 +1252,27 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                         <div className="md:col-span-2">
                           <label>ช่องทางชำระเงิน</label>
                           <PaymentChips />
+                          {(paymentMethod === 'บัตรเครดิต' || paymentMethod === 'ช้อปปี้') && (
+                            <div className="mt-3 p-2.5 rounded-xl bg-slate-800/80 border border-gray-700/80 flex items-center justify-between gap-3">
+                              <div className="flex flex-col">
+                                <span className="text-xs sm:text-sm font-medium text-gray-200 flex items-center gap-1.5">
+                                  <span>🗓️</span> ยกยอดไปรอบบิลเดือนหน้า
+                                </span>
+                                <span className="text-[11px] text-muted">
+                                  {rolloverNextMonth ? '✓ ย้ายไปคิดเป็นรายจ่ายในรอบบิลเดือนถัดไป' : '✓ คิดเป็นรายจ่ายในเดือนนี้ตามปกติ (default)'}
+                                </span>
+                              </div>
+                              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                                <input
+                                  type="checkbox"
+                                  checked={rolloverNextMonth}
+                                  onChange={e => setRolloverNextMonth(e.target.checked)}
+                                  className="sr-only peer"
+                                />
+                                <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                              </label>
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
@@ -1299,12 +1326,12 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                             </button>
                           </div>
 
-                          {/* รอบบิลถัดไป (วันที่ 20+) */}
+                          {/* รอบบิลถัดไป (ยกยอดไปเดือนหน้า) */}
                           {nextDue > 0 && (
                             <div className="flex justify-between items-center py-1.5 px-2 rounded-lg hover:bg-slate-700/40 transition-colors group">
                               <div className="flex flex-col">
                                 <span className="text-sm text-gray-200">รอบบิลถัดไป <span className="text-xs text-muted">({nextMonthStr})</span></span>
-                                <span className="text-[11px] text-blue-400/80">รายการวันที่ 20+ ที่ทบไปรอบหน้า — จ่ายล่วงหน้าได้</span>
+                                <span className="text-[11px] text-blue-400/80">รายการที่เลือกยกยอดไปรอบหน้า — จ่ายล่วงหน้าได้</span>
                               </div>
                               <button
                                 type="button"
@@ -1461,6 +1488,20 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                               {tx.paymentMethod === 'ช้อปปี้' ? '🧡 ' : ''}{tx.paymentMethod}{tx.sourceAccountId && tx.paymentMethod !== 'บัตรเครดิต' && tx.paymentMethod !== 'ช้อปปี้' && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${accounts.find(a => a.id === tx.sourceAccountId).name})` : ''}
                             </span>
                           )}
+                          {tx.type === 'expense' && tx.rolloverNextMonth && (() => {
+                            const d = new Date(tx.date);
+                            const calYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                            const isCurrentCalendar = calYYYYMM === viewMonth;
+                            return (
+                              <span className={`text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap font-medium border ${
+                                isCurrentCalendar
+                                  ? 'text-orange-400 border-orange-400/40 bg-orange-400/10 print:text-orange-700'
+                                  : 'text-blue-400 border-blue-400/40 bg-blue-400/10 print:text-blue-700'
+                              }`}>
+                                {isCurrentCalendar ? 'ยกยอดไปรอบหน้า (ไม่คิดในรอบนี้)' : 'ยกยอดมาจากรอบก่อน'}
+                              </span>
+                            );
+                          })()}
                           {tx.type === 'cc_payment' && (
                             <span className="text-[11px] text-indigo-300 border border-indigo-500/50 px-1.5 py-0.5 rounded print:text-indigo-700 whitespace-nowrap">
                               {tx.paymentMethod === 'ช้อปปี้' ? '🧡 บิลช้อปปี้' : '💳 บิลบัตรเครดิต'}{tx.sourceAccountId && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${accounts.find(a => a.id === tx.sourceAccountId).name})` : ''}
@@ -1475,9 +1516,24 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">
-                        <span className={`font-bold ${tx.type === 'income' ? 'text-green print:text-green-700' : tx.type === 'transfer' ? 'text-teal-400 print:text-teal-700' : tx.type === 'cc_payment' ? 'text-indigo-400 print:text-indigo-700' : 'text-red print:text-red-700'}`}>
-                          {tx.type === 'income' ? '+' : tx.type === 'transfer' ? '↔' : '-'} {formatMoney(tx.amount)}
-                        </span>
+                        {(() => {
+                          const isRolloverOut = tx.type === 'expense' && tx.rolloverNextMonth && `${new Date(tx.date).getFullYear()}-${String(new Date(tx.date).getMonth() + 1).padStart(2, '0')}` === viewMonth;
+                          return (
+                            <span className={`font-bold ${
+                              isRolloverOut
+                                ? 'text-gray-500 line-through print:text-gray-400'
+                                : tx.type === 'income'
+                                ? 'text-green print:text-green-700'
+                                : tx.type === 'transfer'
+                                ? 'text-teal-400 print:text-teal-700'
+                                : tx.type === 'cc_payment'
+                                ? 'text-indigo-400 print:text-indigo-700'
+                                : 'text-red print:text-red-700'
+                            }`}>
+                              {tx.type === 'income' ? '+' : tx.type === 'transfer' ? '↔' : '-'} {formatMoney(tx.amount)}
+                            </span>
+                          );
+                        })()}
                         <div className="flex gap-1 sm:gap-2 items-center ml-2">
                           <button onClick={() => handleEdit(tx)} className="text-gray-400 hover:text-blue-400 transition-colors bg-transparent p-1 shadow-none no-print"> <Edit2 size={16} /> </button>
                           <button onClick={() => deleteTransaction(tx.id)} className="text-gray-400 hover:text-red-400 transition-colors bg-transparent p-1 shadow-none no-print"> <Trash2 size={16} /> </button>
