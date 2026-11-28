@@ -656,6 +656,57 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     const budget = prompt(`ตั้งค่างบประมาณสำหรับ "${name}":`, 1000);
     if (!budget || isNaN(budget)) return;
     setBudgets(prev => ({ ...prev, [name]: parseFloat(budget) }));
+    setCategory(name);
+  };
+
+  const deleteCategory = (catToDelete) => {
+    if (!catToDelete) return;
+    if (CATEGORIES.length <= 1) {
+      alert('คุณต้องมีหมวดหมู่อย่างน้อย 1 หมวด');
+      return;
+    }
+    const hasTransactions = transactions.some(t => t.category === catToDelete);
+    const msg = hasTransactions
+      ? `หมวดหมู่ "${catToDelete}" มีรายการบันทึกอยู่ หากลบ รายการเหล่านั้นจะถูกเปลี่ยนเป็นหมวด "อื่นๆ" แทน\n\nยืนยันต้องการลบหรือไม่?`
+      : `ต้องการลบหมวดหมู่ "${catToDelete}" ใช่หรือไม่?`;
+    if (!confirm(msg)) return;
+
+    setBudgets(prev => {
+      const newBudgets = { ...prev };
+      delete newBudgets[catToDelete];
+      return newBudgets;
+    });
+
+    const remaining = CATEGORIES.filter(c => c !== catToDelete);
+    const fallbackCat = remaining.includes('อื่นๆ') ? 'อื่นๆ' : (remaining[0] || 'อื่นๆ');
+    setTransactions(prev => prev.map(t => t.category === catToDelete ? { ...t, category: fallbackCat } : t));
+    if (category === catToDelete) setCategory(fallbackCat);
+  };
+
+  const addIncomeCategory = () => {
+    const name = prompt('กรุณาใส่ชื่อหมวดหมู่รายรับใหม่:');
+    if (!name || incomeCategories.includes(name)) return;
+    setIncomeCategories(prev => [...prev, name]);
+    setCategory(name);
+  };
+
+  const deleteIncomeCategory = (catToDelete) => {
+    if (!catToDelete) return;
+    if (incomeCategories.length <= 1) {
+      alert('คุณต้องมีหมวดหมู่รายรับอย่างน้อย 1 หมวด');
+      return;
+    }
+    const hasTransactions = transactions.some(t => t.type === 'income' && t.category === catToDelete);
+    const msg = hasTransactions
+      ? `หมวดหมู่รายรับ "${catToDelete}" มีรายการบันทึกอยู่ หากลบ รายการเหล่านั้นจะถูกเปลี่ยนเป็นหมวด "อื่นๆ" แทน\n\nยืนยันต้องการลบหรือไม่?`
+      : `ต้องการลบหมวดหมู่รายรับ "${catToDelete}" ใช่หรือไม่?`;
+    if (!confirm(msg)) return;
+
+    setIncomeCategories(prev => prev.filter(c => c !== catToDelete));
+    const remaining = incomeCategories.filter(c => c !== catToDelete);
+    const fallback = remaining[0] || 'อื่นๆ';
+    setTransactions(prev => prev.map(t => (t.type === 'income' && t.category === catToDelete) ? { ...t, category: fallback } : t));
+    if (category === catToDelete) setCategory(fallback);
   };
 
   const addProject = () => {
@@ -1179,7 +1230,26 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
 
                     <div>
                       <label className="flex items-center justify-between">
-                        {type === 'income' ? 'หมวดหมู่รายรับ' : 'หมวดหมู่ (ปกติ)'}
+                        <span>{type === 'income' ? 'หมวดหมู่รายรับ' : 'หมวดหมู่ (ปกติ)'}</span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={type === 'income' ? addIncomeCategory : addCategory}
+                            className="text-[11px] text-blue-400 hover:text-blue-300 transition-colors bg-transparent border-none p-0 shadow-none cursor-pointer"
+                          >
+                            + เพิ่มหมวด
+                          </button>
+                          {((type === 'income' && incomeCategories.length > 1) || (type === 'expense' && CATEGORIES.length > 1)) && (
+                            <button
+                              type="button"
+                              onClick={() => type === 'income' ? deleteIncomeCategory(category) : deleteCategory(category)}
+                              className="text-[11px] text-red-400/80 hover:text-red-400 transition-colors bg-transparent border-none p-0 shadow-none cursor-pointer"
+                              title={`ลบหมวด "${category}"`}
+                            >
+                              ลบหมวดนี้
+                            </button>
+                          )}
+                        </div>
                       </label>
                       <select value={category} onChange={e => {
                         const val = e.target.value;
@@ -1659,6 +1729,16 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                           )}
                           <button onClick={() => editCategoryName(cat)} className="no-print" style={{ backgroundColor: 'transparent', boxShadow: 'none', padding: 0, border: 'none', color: '#9ca3af', flexShrink: 0, cursor: 'pointer' }} title="แก้ไขชื่อหมวด">
                             <Edit2 size={12} />
+                          </button>
+                          <button
+                            onClick={() => deleteCategory(cat)}
+                            className="no-print"
+                            style={{ backgroundColor: 'transparent', boxShadow: 'none', padding: 0, border: 'none', color: '#6b7280', flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                            title="ลบหมวดหมู่นี้"
+                            onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
+                            onMouseLeave={e => e.currentTarget.style.color = '#6b7280'}
+                          >
+                            <Trash2 size={12} />
                           </button>
                         </div>
                         <div className="budget-row">
