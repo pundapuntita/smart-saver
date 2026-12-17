@@ -78,6 +78,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   const [tempGrowPersonal, setTempGrowPersonal] = useState("");
   const [tempGrowCapital, setTempGrowCapital] = useState("");
   const [collapsedSections, setCollapsedSections] = useState({});
+  const addFormRef = useRef(null);
   const toggleSection = (sec) => setCollapsedSections(prev => ({ ...prev, [sec]: !prev[sec] }));
 
   // Eagerly load local storage data for instant display and fallback
@@ -668,7 +669,10 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     setExpenseType(tx.expenseType || 'normal');
     setIncomeType(tx.incomeType || 'normal');
     setRolloverNextMonth(!!tx.rolloverNextMonth);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCollapsedSections(prev => ({ ...prev, add_form: false }));
+    setTimeout(() => {
+      addFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   };
 
   const handleAddTransaction = (e) => {
@@ -1329,10 +1333,10 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
 
       <div className="dashboard-grid" style={{ alignItems: 'start' }}>
         <div className="flex flex-col gap-6 w-full min-w-0 print:hidden">
-          <div className="glass-card no-print">
+          <div ref={addFormRef} className="glass-card no-print" style={{ scrollMarginTop: '16px' }}>
             <div className="flex justify-between items-center mb-4 group cursor-pointer" onClick={() => toggleSection('add_form')}>
               <h2 className="text-xl font-bold flex items-center gap-2">
-                <Plus size={20} /> เพิ่มรายการใหม่
+                {editingId ? <Edit2 size={20} /> : <Plus size={20} />} {editingId ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}
               </h2>
               <button className="text-gray-500 group-hover:text-gray-300 p-1 no-print">
                 {collapsedSections['add_form'] ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
