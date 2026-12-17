@@ -969,36 +969,52 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   );
 
   const SubAccountSelector = ({ value, onChange, label = 'บัญชีย่อยของ Grow' }) => (
-    <div className="mt-2 p-2 rounded-xl bg-slate-800/70 border border-gray-700/80">
-      <div className="text-[11px] text-gray-400 mb-1.5 flex items-center justify-between">
+    <div style={{ marginTop: '8px', padding: '8px 10px', borderRadius: '12px', backgroundColor: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(71, 85, 105, 0.6)' }}>
+      <div style={{ fontSize: '11px', color: '#9ca3af', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span>{label}</span>
-        <span className="text-[10px] text-muted">{value === 'capital' ? '💼 เงินทุน' : '👤 ส่วนตัว (default)'}</span>
+        <span style={{ fontSize: '10px', color: value === 'capital' ? '#fbbf24' : '#60a5fa' }}>{value === 'capital' ? '💼 เงินทุน' : '👤 ส่วนตัว (default)'}</span>
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
         <button
           type="button"
           onClick={() => onChange('personal')}
-          className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-all border flex items-center justify-center gap-1.5 ${value !== 'capital'
-              ? 'bg-blue-500/20 border-blue-500 text-blue-300 font-bold'
-              : 'bg-slate-900/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-            }`}
+          style={{
+            padding: '7px 8px',
+            borderRadius: '10px',
+            fontSize: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            boxShadow: 'none',
+            transition: 'all 0.15s ease',
+            ...(value !== 'capital'
+              ? { backgroundColor: 'rgba(59, 130, 246, 0.18)', border: '1px solid #3b82f6', color: '#93c5fd', fontWeight: 700 }
+              : { backgroundColor: 'rgba(30, 41, 59, 0.7)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+          }}
         >
-          <span className={`w-3 h-3 rounded-full border flex items-center justify-center shrink-0 ${value !== 'capital' ? 'border-blue-400' : 'border-gray-500'}`}>
-            {value !== 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>}
-          </span>
+          <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: value !== 'capital' ? '#60a5fa' : '#4b5563', flexShrink: 0 }} />
           <span>เงินส่วนตัว</span>
         </button>
         <button
           type="button"
           onClick={() => onChange('capital')}
-          className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-all border flex items-center justify-center gap-1.5 ${value === 'capital'
-              ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
-              : 'bg-slate-900/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-            }`}
+          style={{
+            padding: '7px 8px',
+            borderRadius: '10px',
+            fontSize: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            boxShadow: 'none',
+            transition: 'all 0.15s ease',
+            ...(value === 'capital'
+              ? { backgroundColor: 'rgba(245, 158, 11, 0.18)', border: '1px solid #f59e0b', color: '#fcd34d', fontWeight: 700 }
+              : { backgroundColor: 'rgba(30, 41, 59, 0.7)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+          }}
         >
-          <span className={`w-3 h-3 rounded-full border flex items-center justify-center shrink-0 ${value === 'capital' ? 'border-amber-400' : 'border-gray-500'}`}>
-            {value === 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>}
-          </span>
+          <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: value === 'capital' ? '#fbbf24' : '#4b5563', flexShrink: 0 }} />
           <span>เงินทุน</span>
         </button>
       </div>
@@ -1350,38 +1366,54 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                 {type !== 'cc_payment' && type !== 'transfer' && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {type === 'income' && (
-                      <div className="md:col-span-2">
-                        <label className="text-sm font-medium text-gray-300 mb-1.5 flex items-center justify-between">
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <label style={{ fontSize: '13px', fontWeight: 600, color: '#d1d5db', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                           <span>ประเภทรายรับ</span>
-                          <span className="text-[11px] text-muted">
+                          <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 400 }}>
                             {incomeType === 'normal' ? '✓ เงินเดือน / รายได้รอบบิลนี้' : '✓ คนอื่นโอนคืน / เงินคืน'}
                           </span>
                         </label>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
                           <button
                             type="button"
                             onClick={() => setIncomeType('normal')}
-                            className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-2 ${incomeType === 'normal'
-                                ? 'bg-green-500/20 border-green-500 text-green-400 font-bold shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                                : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-                              }`}
+                            style={{
+                              padding: '9px 10px',
+                              borderRadius: '10px',
+                              fontSize: '13px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              boxShadow: 'none',
+                              transition: 'all 0.15s ease',
+                              ...(incomeType === 'normal'
+                                ? { backgroundColor: 'rgba(16, 185, 129, 0.16)', border: '1px solid #10b981', color: '#6ee7b7', fontWeight: 700 }
+                                : { backgroundColor: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+                            }}
                           >
-                            <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${incomeType === 'normal' ? 'border-green-400' : 'border-gray-500'}`}>
-                              {incomeType === 'normal' && <span className="w-2 h-2 rounded-full bg-green-400"></span>}
-                            </span>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: incomeType === 'normal' ? '#10b981' : '#4b5563', flexShrink: 0 }} />
                             <span>รายรับปกติ (default)</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setIncomeType('refund')}
-                            className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-2 ${incomeType === 'refund'
-                                ? 'bg-teal-500/20 border-teal-500 text-teal-400 font-bold shadow-[0_0_12px_rgba(20,184,166,0.3)]'
-                                : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-                              }`}
+                            style={{
+                              padding: '9px 10px',
+                              borderRadius: '10px',
+                              fontSize: '13px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              boxShadow: 'none',
+                              transition: 'all 0.15s ease',
+                              ...(incomeType === 'refund'
+                                ? { backgroundColor: 'rgba(20, 184, 166, 0.16)', border: '1px solid #14b8a6', color: '#5eead4', fontWeight: 700 }
+                                : { backgroundColor: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+                            }}
                           >
-                            <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${incomeType === 'refund' ? 'border-teal-400' : 'border-gray-500'}`}>
-                              {incomeType === 'refund' && <span className="w-2 h-2 rounded-full bg-teal-400"></span>}
-                            </span>
+                            <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: incomeType === 'refund' ? '#14b8a6' : '#4b5563', flexShrink: 0 }} />
                             <span>เงินโอนคืน</span>
                           </button>
                         </div>
@@ -1389,13 +1421,13 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                     )}
 
                     <div>
-                      <label className="flex items-center justify-between">
+                      <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                         <span>{type === 'income' ? 'หมวดหมู่รายรับ' : 'หมวดหมู่ (ปกติ)'}</span>
-                        <div className="flex items-center gap-2">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <button
                             type="button"
                             onClick={type === 'income' ? addIncomeCategory : addCategory}
-                            className="text-[11px] text-blue-400 hover:text-blue-300 transition-colors bg-transparent border-none p-0 shadow-none cursor-pointer"
+                            style={{ fontSize: '11px', color: '#60a5fa', background: 'transparent', border: 'none', padding: '2px 4px', boxShadow: 'none', cursor: 'pointer' }}
                           >
                             + เพิ่มหมวด
                           </button>
@@ -1403,7 +1435,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                             <button
                               type="button"
                               onClick={() => type === 'income' ? deleteIncomeCategory(category) : deleteCategory(category)}
-                              className="text-[11px] text-red-400/80 hover:text-red-400 transition-colors bg-transparent border-none p-0 shadow-none cursor-pointer"
+                              style={{ fontSize: '11px', color: '#f87171', background: 'transparent', border: 'none', padding: '2px 4px', boxShadow: 'none', cursor: 'pointer' }}
                               title={`ลบหมวด "${category}"`}
                             >
                               ลบหมวดนี้
@@ -1437,63 +1469,6 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                     )}
                     {type === 'expense' && (
                       <>
-                        <div className="md:col-span-2">
-                          <label className="text-sm font-medium text-gray-300 mb-1.5 flex items-center justify-between">
-                            <span>ประเภทรายจ่าย</span>
-                            <span className="text-[11px] text-muted">
-                              {expenseType === 'normal'
-                                ? '✓ จ่ายจากเงินเดือนรอบบิลนี้'
-                                : expenseType === 'capital'
-                                ? '✓ รายจ่ายเงินทุน (ไม่หักเงินเดือน)'
-                                : '✓ ไม่ได้เอาเงินเดือนจ่าย'}
-                            </span>
-                          </label>
-                          <div className="grid grid-cols-3 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setExpenseType('normal')}
-                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'normal'
-                                  ? 'bg-red-500/20 border-red-500 text-red-400 font-bold shadow-[0_0_12px_rgba(239,68,68,0.3)]'
-                                  : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-                                }`}
-                            >
-                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'normal' ? 'border-red-400' : 'border-gray-500'}`}>
-                                {expenseType === 'normal' && <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span>}
-                              </span>
-                              <span className="truncate">รายจ่ายปกติ</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setExpenseType('other')}
-                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'other'
-                                  ? 'bg-amber-500/20 border-amber-500 text-amber-400 font-bold shadow-[0_0_12px_rgba(245,158,11,0.3)]'
-                                  : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-                                }`}
-                            >
-                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'other' ? 'border-amber-400' : 'border-gray-500'}`}>
-                                {expenseType === 'other' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>}
-                              </span>
-                              <span className="truncate">รายจ่ายอื่นๆ</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setExpenseType('capital');
-                                if (isGrowAccountId(selectedSourceAccountId)) setSourceSubAccount('capital');
-                              }}
-                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'capital'
-                                  ? 'bg-purple-500/20 border-purple-500 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.3)]'
-                                  : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
-                                }`}
-                            >
-                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'capital' ? 'border-purple-400' : 'border-gray-500'}`}>
-                                {expenseType === 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>}
-                              </span>
-                              <span className="truncate">เงินทุน</span>
-                            </button>
-                          </div>
-                        </div>
-
                         {paymentMethod !== 'บัตรเครดิต' && paymentMethod !== 'ช้อปปี้' && (
                           <div>
                             <label>หักจากบัญชี</label>
@@ -1505,28 +1480,141 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                             )}
                           </div>
                         )}
-                        <div className="md:col-span-2">
+
+                        <div style={{ gridColumn: '1 / -1' }}>
+                          <label style={{ fontSize: '13px', fontWeight: 600, color: '#d1d5db', marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <span>ประเภทรายจ่าย</span>
+                            <span style={{ fontSize: '11px', color: '#9ca3af', fontWeight: 400 }}>
+                              {expenseType === 'normal'
+                                ? '✓ จ่ายจากเงินเดือนรอบบิลนี้'
+                                : expenseType === 'capital'
+                                ? '✓ รายจ่ายเงินทุน (ไม่หักเงินเดือน)'
+                                : '✓ ไม่ได้เอาเงินเดือนจ่าย'}
+                            </span>
+                          </label>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setExpenseType('normal')}
+                              style={{
+                                padding: '9px 6px',
+                                borderRadius: '10px',
+                                fontSize: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px',
+                                boxShadow: 'none',
+                                transition: 'all 0.15s ease',
+                                ...(expenseType === 'normal'
+                                  ? { backgroundColor: 'rgba(239, 68, 68, 0.16)', border: '1px solid #ef4444', color: '#fca5a5', fontWeight: 700 }
+                                  : { backgroundColor: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+                              }}
+                            >
+                              <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: expenseType === 'normal' ? '#ef4444' : '#4b5563', flexShrink: 0 }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>รายจ่ายปกติ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setExpenseType('other')}
+                              style={{
+                                padding: '9px 6px',
+                                borderRadius: '10px',
+                                fontSize: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px',
+                                boxShadow: 'none',
+                                transition: 'all 0.15s ease',
+                                ...(expenseType === 'other'
+                                  ? { backgroundColor: 'rgba(245, 158, 11, 0.16)', border: '1px solid #f59e0b', color: '#fcd34d', fontWeight: 700 }
+                                  : { backgroundColor: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+                              }}
+                            >
+                              <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: expenseType === 'other' ? '#f59e0b' : '#4b5563', flexShrink: 0 }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>รายจ่ายอื่นๆ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpenseType('capital');
+                                if (isGrowAccountId(selectedSourceAccountId)) setSourceSubAccount('capital');
+                              }}
+                              style={{
+                                padding: '9px 6px',
+                                borderRadius: '10px',
+                                fontSize: '12px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px',
+                                boxShadow: 'none',
+                                transition: 'all 0.15s ease',
+                                ...(expenseType === 'capital'
+                                  ? { backgroundColor: 'rgba(168, 85, 247, 0.18)', border: '1px solid #a855f7', color: '#d8b4fe', fontWeight: 700 }
+                                  : { backgroundColor: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(71, 85, 105, 0.7)', color: '#9ca3af', fontWeight: 500 })
+                              }}
+                            >
+                              <span style={{ width: '8px', height: '8px', borderRadius: '999px', backgroundColor: expenseType === 'capital' ? '#a855f7' : '#4b5563', flexShrink: 0 }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>เงินทุน</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div style={{ gridColumn: '1 / -1' }}>
                           <label>ช่องทางชำระเงิน</label>
                           <PaymentChips />
                           {(paymentMethod === 'บัตรเครดิต' || paymentMethod === 'ช้อปปี้') && (
-                            <div className="mt-3 p-2.5 rounded-xl bg-slate-800/80 border border-gray-700/80 flex items-center justify-between gap-3">
-                              <div className="flex flex-col">
-                                <span className="text-xs sm:text-sm font-medium text-gray-200 flex items-center gap-1.5">
+                            <div
+                              onClick={() => setRolloverNextMonth(prev => !prev)}
+                              style={{
+                                marginTop: '10px',
+                                padding: '10px 12px',
+                                borderRadius: '12px',
+                                backgroundColor: rolloverNextMonth ? 'rgba(59, 130, 246, 0.12)' : 'rgba(15, 23, 42, 0.55)',
+                                border: rolloverNextMonth ? '1px solid rgba(59, 130, 246, 0.5)' : '1px solid rgba(71, 85, 105, 0.6)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '12px',
+                                cursor: 'pointer',
+                                transition: 'all 0.15s ease'
+                              }}
+                            >
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                <span style={{ fontSize: '13px', fontWeight: 600, color: '#e5e7eb', display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <span>🗓️</span> ยกยอดไปรอบบิลเดือนหน้า
                                 </span>
-                                <span className="text-[11px] text-muted">
+                                <span style={{ fontSize: '11px', color: rolloverNextMonth ? '#93c5fd' : '#9ca3af' }}>
                                   {rolloverNextMonth ? '✓ ย้ายไปคิดเป็นรายจ่ายในรอบบิลเดือนถัดไป' : '✓ คิดเป็นรายจ่ายในเดือนนี้ตามปกติ (default)'}
                                 </span>
                               </div>
-                              <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                                <input
-                                  type="checkbox"
-                                  checked={rolloverNextMonth}
-                                  onChange={e => setRolloverNextMonth(e.target.checked)}
-                                  className="sr-only peer"
+                              <div
+                                style={{
+                                  width: '42px',
+                                  height: '24px',
+                                  borderRadius: '999px',
+                                  backgroundColor: rolloverNextMonth ? '#3b82f6' : '#334155',
+                                  position: 'relative',
+                                  flexShrink: 0,
+                                  transition: 'background-color 0.2s ease'
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    width: '18px',
+                                    height: '18px',
+                                    borderRadius: '999px',
+                                    backgroundColor: '#ffffff',
+                                    position: 'absolute',
+                                    top: '3px',
+                                    left: rolloverNextMonth ? '21px' : '3px',
+                                    transition: 'left 0.2s ease',
+                                    boxShadow: '0 1px 3px rgba(0,0,0,0.3)'
+                                  }}
                                 />
-                                <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                              </label>
+                              </div>
                             </div>
                           )}
                         </div>
