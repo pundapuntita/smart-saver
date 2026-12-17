@@ -519,10 +519,10 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     let own = 0;
     filteredTransactions.forEach(t => {
       if (t.type !== 'expense' || t.projectId || !isOtherExpense(t)) return;
-      if (isOtherPeopleExpense(t)) {
-        otherPeople += t.amount;
-      } else if (t.expenseType === 'capital') {
+      if (t.expenseType === 'capital') {
         capital += t.amount;
+      } else if (isOtherPeopleExpense(t)) {
+        otherPeople += t.amount;
       } else {
         own += t.amount;
       }
