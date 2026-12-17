@@ -68,10 +68,15 @@ const DEFAULT_INCOME_CATEGORIES = ['เงินเดือน', 'ฟรีแ�
 
 const PAYMENT_METHODS = ['เงินสด', 'โอน', 'บัตรเครดิต', 'ช้อปปี้'];
 
+const isGrowAccount = (acc) => Boolean(acc?.name && acc.name.trim().toLowerCase().includes('grow'));
+const getSubAccountLabel = (sub) => (sub === 'capital' ? 'เงินทุน' : 'ส่วนตัว');
+
 function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null }) {
   const [editingId, setEditingId] = useState(null);
   const [editingAccountId, setEditingAccountId] = useState(null);
   const [tempAccountVal, setTempAccountVal] = useState("");
+  const [tempGrowPersonal, setTempGrowPersonal] = useState("");
+  const [tempGrowCapital, setTempGrowCapital] = useState("");
   const [collapsedSections, setCollapsedSections] = useState({});
   const toggleSection = (sec) => setCollapsedSections(prev => ({ ...prev, [sec]: !prev[sec] }));
 
@@ -113,6 +118,10 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   const [selectedIncomeAccountId, setSelectedIncomeAccountId] = useState('');
   const [selectedSourceAccountId, setSelectedSourceAccountId] = useState('');
   const [selectedTargetAccountId, setSelectedTargetAccountId] = useState('');
+  const [sourceSubAccount, setSourceSubAccount] = useState('personal'); // 'personal' | 'capital'
+  const [targetSubAccount, setTargetSubAccount] = useState('personal'); // 'personal' | 'capital'
+
+  const isGrowAccountId = (id) => isGrowAccount(accounts.find(a => a.id === id));
 
   useEffect(() => {
     if (accounts.length > 0) {
@@ -403,6 +412,44 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     return { start: startBals, end: endBals };
   }, [accounts, transactions, viewMonth]);
 
+  // คำนวณยอดคงเหลือแยกรายบัญชีย่อย (ส่วนตัว / เงินทุน) สำหรับบัญชี Grow ณ สิ้นเดือนที่กำลังดู
+  const growSubBalances = useMemo(() => {
+    const growAcc = accounts.find(isGrowAccount);
+    if (!growAcc) return { personal: 0, capital: 0 };
+
+    const initTotal = parseFloat(growAcc.balance) || 0;
+    let capital = parseFloat(growAcc.capitalBalance) || 0;
+    let personal = initTotal - capital;
+
+    transactions.forEach(t => {
+      const d = new Date(t.date);
+      const calendarYYYYMM = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (calendarYYYYMM > viewMonth) return;
+
+      if (t.type === 'income' && t.targetAccountId === growAcc.id) {
+        if (t.targetSubAccount === 'capital') capital += t.amount;
+        else personal += t.amount;
+      } else if (t.type === 'transfer') {
+        if (t.sourceAccountId === growAcc.id) {
+          if (t.sourceSubAccount === 'capital') capital -= t.amount;
+          else personal -= t.amount;
+        }
+        if (t.targetAccountId === growAcc.id) {
+          if (t.targetSubAccount === 'capital') capital += t.amount;
+          else personal += t.amount;
+        }
+      } else if (t.type === 'expense' && t.paymentMethod !== 'บัตรเครดิต' && t.paymentMethod !== 'ช้อปปี้' && t.sourceAccountId === growAcc.id) {
+        if (t.sourceSubAccount === 'capital') capital -= t.amount;
+        else personal -= t.amount;
+      } else if (t.type === 'cc_payment' && t.sourceAccountId === growAcc.id) {
+        if (t.sourceSubAccount === 'capital') capital -= t.amount;
+        else personal -= t.amount;
+      }
+    });
+
+    return { personal, capital };
+  }, [accounts, transactions, viewMonth]);
+
   // Per-account income/expense for the current view month (billing cycle)
   const accountMonthlyStats = useMemo(() => {
     const stats = {};
@@ -612,6 +659,8 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     setSelectedIncomeAccountId(tx.targetAccountId || '');
     setSelectedSourceAccountId(tx.sourceAccountId || '');
     setSelectedTargetAccountId(tx.type === 'transfer' ? (tx.targetAccountId || '') : '');
+    setSourceSubAccount(tx.sourceSubAccount || 'personal');
+    setTargetSubAccount(tx.targetSubAccount || 'personal');
     setExpenseType(tx.expenseType || 'normal');
     setIncomeType(tx.incomeType || 'normal');
     setRolloverNextMonth(!!tx.rolloverNextMonth);
@@ -622,6 +671,14 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     e.preventDefault();
     if (!amount || isNaN(amount) || amount <= 0) return;
     const isIncome = type === 'income';
+    const isIncomeGrow = isIncome && isGrowAccountId(selectedIncomeAccountId);
+    const isSourceGrow = (
+      (type === 'transfer' && isGrowAccountId(selectedSourceAccountId)) ||
+      (type === 'expense' && paymentMethod !== 'บัตรเครดิต' && paymentMethod !== 'ช้อปปี้' && isGrowAccountId(selectedSourceAccountId)) ||
+      (type === 'cc_payment' && isGrowAccountId(selectedSourceAccountId))
+    );
+    const isTargetGrow = type === 'transfer' && isGrowAccountId(selectedTargetAccountId);
+
     const newTx = {
       id: editingId || Date.now().toString(),
       type, amount: parseFloat(amount),
@@ -632,6 +689,8 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
       projectId: selectedProjectId || null,
       targetAccountId: isIncome ? (selectedIncomeAccountId || null) : (type === 'transfer' ? (selectedTargetAccountId || null) : null),
       sourceAccountId: type === 'transfer' ? (selectedSourceAccountId || null) : ((type === 'expense' && paymentMethod !== 'บัตรเครดิต' && paymentMethod !== 'ช้อปปี้') || type === 'cc_payment' ? (selectedSourceAccountId || null) : null),
+      sourceSubAccount: isSourceGrow ? (sourceSubAccount || 'personal') : null,
+      targetSubAccount: (isIncomeGrow || isTargetGrow) ? (targetSubAccount || 'personal') : null,
       expenseType: type === 'expense' ? (expenseType || 'normal') : null,
       incomeType: isIncome ? (incomeType || 'normal') : null,
       rolloverNextMonth: (type === 'expense' && (paymentMethod === 'บัตรเครดิต' || paymentMethod === 'ช้อปปี้')) ? !!rolloverNextMonth : false
@@ -643,7 +702,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     } else {
       setTransactions(prev => [newTx, ...prev]);
     }
-    setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal'); setRolloverNextMonth(false);
+    setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal'); setRolloverNextMonth(false); setSourceSubAccount('personal'); setTargetSubAccount('personal');
   };
 
   const deleteTransaction = (id) => {
@@ -766,10 +825,24 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   };
   const handleEditBalance = (acc) => {
     setEditingAccountId(acc.id);
-    setTempAccountVal(acc.balance);
+    if (isGrowAccount(acc)) {
+      const cap = parseFloat(acc.capitalBalance) || 0;
+      const pers = (parseFloat(acc.balance) || 0) - cap;
+      setTempGrowPersonal(pers.toString());
+      setTempGrowCapital(cap.toString());
+    } else {
+      setTempAccountVal(acc.balance);
+    }
   };
   const saveBalance = (id) => {
-    updateAccountBalance(id, tempAccountVal);
+    const acc = accounts.find(a => a.id === id);
+    if (isGrowAccount(acc)) {
+      const p = parseFloat(tempGrowPersonal) || 0;
+      const c = parseFloat(tempGrowCapital) || 0;
+      setAccounts(prev => prev.map(a => a.id === id ? { ...a, balance: p + c, capitalBalance: c } : a));
+    } else {
+      updateAccountBalance(id, tempAccountVal);
+    }
     setEditingAccountId(null);
   };
   const editAccountName = (id, currentName) => {
@@ -891,6 +964,49 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
     </div>
   );
 
+  const SubAccountSelector = ({ value, onChange, label = 'บัญชีย่อยของ Grow' }) => (
+    <div className="mt-2 p-2 rounded-xl bg-slate-800/70 border border-gray-700/80">
+      <div className="text-[11px] text-gray-400 mb-1.5 flex items-center justify-between">
+        <span>{label}</span>
+        <span className="text-[10px] text-muted">{value === 'capital' ? '💼 เงินทุน' : '👤 ส่วนตัว (default)'}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => onChange('personal')}
+          className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-all border flex items-center justify-center gap-1.5 ${value !== 'capital'
+              ? 'bg-blue-500/20 border-blue-500 text-blue-300 font-bold'
+              : 'bg-slate-900/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+            }`}
+        >
+          <span className={`w-3 h-3 rounded-full border flex items-center justify-center shrink-0 ${value !== 'capital' ? 'border-blue-400' : 'border-gray-500'}`}>
+            {value !== 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-blue-400"></span>}
+          </span>
+          <span>เงินส่วนตัว</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange('capital')}
+          className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-all border flex items-center justify-center gap-1.5 ${value === 'capital'
+              ? 'bg-amber-500/20 border-amber-500 text-amber-300 font-bold'
+              : 'bg-slate-900/50 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+            }`}
+        >
+          <span className={`w-3 h-3 rounded-full border flex items-center justify-center shrink-0 ${value === 'capital' ? 'border-amber-400' : 'border-gray-500'}`}>
+            {value === 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>}
+          </span>
+          <span>เงินทุน</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  const formatAccountBadge = (accId, subAccount) => {
+    const acc = accounts.find(a => a.id === accId);
+    if (!acc) return '';
+    return isGrowAccount(acc) ? `${acc.name} · ${getSubAccountLabel(subAccount)}` : acc.name;
+  };
+
   const monthNames = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
   const [vY, vM] = viewMonth.split('-');
   const displayMonthStr = `${monthNames[parseInt(vM) - 1]} ${vY}`;
@@ -981,19 +1097,55 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                     style={{ background: 'transparent', border: 'none', boxShadow: 'none', padding: 0, color: '#6b7280', fontSize: '12px', lineHeight: 1, cursor: 'pointer', flexShrink: 0 }}>×</button>
                 </div>
                 {editingAccountId === acc.id ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <input type="number" value={tempAccountVal}
-                      onChange={e => setTempAccountVal(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') saveBalance(acc.id); }}
-                      style={{ width: '100%', minWidth: 0, height: '22px', fontSize: '12px', padding: '0 4px', boxShadow: 'none' }} autoFocus />
-                    <button onClick={() => saveBalance(acc.id)}
-                      style={{ fontSize: '11px', padding: '0 6px', height: '22px', flexShrink: 0 }}>✓</button>
-                  </div>
+                  isGrowAccount(acc) ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '2px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '9px', color: '#60a5fa', width: '34px', flexShrink: 0 }}>ส่วนตัว</span>
+                        <input type="number" value={tempGrowPersonal}
+                          onChange={e => setTempGrowPersonal(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') saveBalance(acc.id); }}
+                          style={{ width: '100%', minWidth: 0, height: '20px', fontSize: '11px', padding: '0 4px', boxShadow: 'none' }} autoFocus />
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '9px', color: '#fbbf24', width: '34px', flexShrink: 0 }}>เงินทุน</span>
+                        <input type="number" value={tempGrowCapital}
+                          onChange={e => setTempGrowCapital(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') saveBalance(acc.id); }}
+                          style={{ width: '100%', minWidth: 0, height: '20px', fontSize: '11px', padding: '0 4px', boxShadow: 'none' }} />
+                        <button onClick={() => saveBalance(acc.id)}
+                          style={{ fontSize: '11px', padding: '0 6px', height: '20px', flexShrink: 0 }}>✓</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <input type="number" value={tempAccountVal}
+                        onChange={e => setTempAccountVal(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') saveBalance(acc.id); }}
+                        style={{ width: '100%', minWidth: 0, height: '22px', fontSize: '12px', padding: '0 4px', boxShadow: 'none' }} autoFocus />
+                      <button onClick={() => saveBalance(acc.id)}
+                        style={{ fontSize: '11px', padding: '0 6px', height: '22px', flexShrink: 0 }}>✓</button>
+                    </div>
+                  )
                 ) : (
-                  <div onClick={() => handleEditBalance(acc)} title="แตะเพื่อแก้ไขยอดตั้งต้น"
-                    className="account-balance-val">
-                    ฿{formatMoney(monthlyAccountBalances.end[acc.id] || 0)}
-                  </div>
+                  <>
+                    <div onClick={() => handleEditBalance(acc)} title="แตะเพื่อแก้ไขยอดตั้งต้น"
+                      className="account-balance-val">
+                      ฿{formatMoney(monthlyAccountBalances.end[acc.id] || 0)}
+                    </div>
+                    {isGrowAccount(acc) && (
+                      <div onClick={() => handleEditBalance(acc)} title="แตะเพื่อแก้ไขยอดตั้งต้น (ส่วนตัว / เงินทุน)"
+                        style={{ display: 'flex', flexDirection: 'column', gap: '1px', marginTop: '2px', paddingTop: '3px', borderTop: '1px solid rgba(71,85,105,0.4)', fontSize: '10px', lineHeight: 1.25, cursor: 'pointer' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#9ca3af' }}>
+                          <span>ส่วนตัว</span>
+                          <span style={{ color: '#60a5fa', fontWeight: 600 }}>฿{formatMoney(growSubBalances.personal)}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#9ca3af' }}>
+                          <span>เงินทุน</span>
+                          <span style={{ color: '#fbbf24', fontWeight: 600 }}>฿{formatMoney(growSubBalances.capital)}</span>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             ))}
@@ -1270,6 +1422,9 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                         <select value={selectedIncomeAccountId} onChange={e => setSelectedIncomeAccountId(e.target.value)}>
                           {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                         </select>
+                        {isGrowAccountId(selectedIncomeAccountId) && (
+                          <SubAccountSelector value={targetSubAccount} onChange={setTargetSubAccount} label="เข้าบัญชีย่อยของ Grow" />
+                        )}
                       </div>
                     )}
                     {type === 'expense' && (
@@ -1317,6 +1472,9 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                             <select value={selectedSourceAccountId} onChange={e => setSelectedSourceAccountId(e.target.value)}>
                               {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                             </select>
+                            {isGrowAccountId(selectedSourceAccountId) && (
+                              <SubAccountSelector value={sourceSubAccount} onChange={setSourceSubAccount} label="หักจากบัญชีย่อยของ Grow" />
+                            )}
                           </div>
                         )}
                         <div className="md:col-span-2">
@@ -1364,6 +1522,9 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                         <select value={selectedSourceAccountId} onChange={e => setSelectedSourceAccountId(e.target.value)}>
                           {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                         </select>
+                        {isGrowAccountId(selectedSourceAccountId) && (
+                          <SubAccountSelector value={sourceSubAccount} onChange={setSourceSubAccount} label="หักจากบัญชีย่อยของ Grow" />
+                        )}
                       </div>
                     </div>
 
@@ -1447,12 +1608,18 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                         <select value={selectedSourceAccountId} onChange={e => setSelectedSourceAccountId(e.target.value)}>
                           {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                         </select>
+                        {isGrowAccountId(selectedSourceAccountId) && (
+                          <SubAccountSelector value={sourceSubAccount} onChange={setSourceSubAccount} label="โอนออกจากบัญชีย่อย Grow" />
+                        )}
                       </div>
                       <div>
                         <label>เข้าบัญชี (ปลายทาง)</label>
                         <select value={selectedTargetAccountId} onChange={e => setSelectedTargetAccountId(e.target.value)}>
                           {accounts.map(acc => <option key={acc.id} value={acc.id}>{acc.name}</option>)}
                         </select>
+                        {isGrowAccountId(selectedTargetAccountId) && (
+                          <SubAccountSelector value={targetSubAccount} onChange={setTargetSubAccount} label="เข้าบัญชีย่อย Grow" />
+                        )}
                       </div>
                     </div>
                     <div className="p-3 bg-teal-900/30 border border-teal-500/50 rounded-lg text-sm text-teal-300">
@@ -1468,7 +1635,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                   {editingId && (
                     <button type="button" className="btn-secondary flex-1" onClick={() => {
                       setEditingId(null);
-                      setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal');
+                      setAmount(''); setMemo(''); setExpenseType('normal'); setIncomeType('normal'); setSourceSubAccount('personal'); setTargetSubAccount('personal');
                     }}>
                       ยกเลิกแก้ไข
                     </button>
@@ -1540,6 +1707,11 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                               เงินโอนคืน
                             </span>
                           )}
+                          {tx.type === 'income' && tx.targetAccountId && isGrowAccountId(tx.targetAccountId) && (
+                            <span className="text-[11px] text-blue-300 border border-blue-400/30 px-1.5 py-0.5 rounded print:text-blue-700 whitespace-nowrap">
+                              {formatAccountBadge(tx.targetAccountId, tx.targetSubAccount)}
+                            </span>
+                          )}
                           {tx.type === 'expense' && !tx.projectId && (
                             <span className="text-[11px] text-blue-400 border border-blue-400/30 px-1.5 py-0.5 rounded print:text-blue-700 whitespace-nowrap">{tx.category}</span>
                           )}
@@ -1555,7 +1727,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                           )}
                           {tx.type === 'expense' && (
                             <span className="text-[11px] text-indigo-400 border border-indigo-400/30 px-1.5 py-0.5 rounded print:text-indigo-700 whitespace-nowrap">
-                              {tx.paymentMethod === 'ช้อปปี้' ? '🧡 ' : ''}{tx.paymentMethod}{tx.sourceAccountId && tx.paymentMethod !== 'บัตรเครดิต' && tx.paymentMethod !== 'ช้อปปี้' && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${accounts.find(a => a.id === tx.sourceAccountId).name})` : ''}
+                              {tx.paymentMethod === 'ช้อปปี้' ? '🧡 ' : ''}{tx.paymentMethod}{tx.sourceAccountId && tx.paymentMethod !== 'บัตรเครดิต' && tx.paymentMethod !== 'ช้อปปี้' && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${formatAccountBadge(tx.sourceAccountId, tx.sourceSubAccount)})` : ''}
                             </span>
                           )}
                           {tx.type === 'expense' && tx.rolloverNextMonth && (() => {
@@ -1574,13 +1746,13 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                           })()}
                           {tx.type === 'cc_payment' && (
                             <span className="text-[11px] text-indigo-300 border border-indigo-500/50 px-1.5 py-0.5 rounded print:text-indigo-700 whitespace-nowrap">
-                              {tx.paymentMethod === 'ช้อปปี้' ? '🧡 บิลช้อปปี้' : '💳 บิลบัตรเครดิต'}{tx.sourceAccountId && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${accounts.find(a => a.id === tx.sourceAccountId).name})` : ''}
+                              {tx.paymentMethod === 'ช้อปปี้' ? '🧡 บิลช้อปปี้' : '💳 บิลบัตรเครดิต'}{tx.sourceAccountId && accounts.find(a => a.id === tx.sourceAccountId) ? ` (${formatAccountBadge(tx.sourceAccountId, tx.sourceSubAccount)})` : ''}
                             </span>
                           )}
                           {tx.type === 'transfer' && (
                             <span className="text-[11px] text-teal-300 border border-teal-500/50 px-1.5 py-0.5 rounded print:text-teal-700 whitespace-nowrap">
-                              🔄 โอน {tx.sourceAccountId && accounts.find(a => a.id === tx.sourceAccountId) ? accounts.find(a => a.id === tx.sourceAccountId).name : 'ภายใน'}
-                              {tx.targetAccountId && accounts.find(a => a.id === tx.targetAccountId) ? ` → ${accounts.find(a => a.id === tx.targetAccountId).name}` : ''}
+                              🔄 โอน {tx.sourceAccountId && accounts.find(a => a.id === tx.sourceAccountId) ? formatAccountBadge(tx.sourceAccountId, tx.sourceSubAccount) : 'ภายใน'}
+                              {tx.targetAccountId && accounts.find(a => a.id === tx.targetAccountId) ? ` → ${formatAccountBadge(tx.targetAccountId, tx.targetSubAccount)}` : ''}
                             </span>
                           )}
                         </div>
