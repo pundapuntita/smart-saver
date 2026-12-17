@@ -327,6 +327,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
       if (historyFilter === 'income_refund') return tx.type === 'income' && tx.incomeType === 'refund';
       if (historyFilter === 'expense_normal') return tx.type === 'expense' && (!tx.expenseType || tx.expenseType === 'normal');
       if (historyFilter === 'expense_other') return tx.type === 'expense' && tx.expenseType === 'other';
+      if (historyFilter === 'expense_capital') return tx.type === 'expense' && tx.expenseType === 'capital';
       if (historyFilter === 'expense_cash') return tx.type === 'expense' && tx.paymentMethod !== 'บัตรเครดิต' && tx.paymentMethod !== 'ช้อปปี้';
       if (historyFilter === 'credit_card') return (tx.type === 'expense' && tx.paymentMethod === 'บัตรเครดิต') || (tx.type === 'cc_payment' && tx.paymentMethod === 'บัตรเครดิต');
       if (historyFilter === 'shopee') return (tx.type === 'expense' && tx.paymentMethod === 'ช้อปปี้') || (tx.type === 'cc_payment' && tx.paymentMethod === 'ช้อปปี้');
@@ -497,7 +498,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   };
 
   const isOtherExpense = (t) => {
-    return t.expenseType === 'other' || isOtherPeopleExpense(t);
+    return t.expenseType === 'other' || t.expenseType === 'capital' || isOtherPeopleExpense(t);
   };
 
   const monthNormalExpense = useMemo(() => filteredTransactions.filter(t => t.type === 'expense' && !t.projectId && !isOtherExpense(t)).reduce((sum, t) => sum + t.amount, 0), [filteredTransactions]);
@@ -514,16 +515,19 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
   const monthOtherExpense = useMemo(() => filteredTransactions.filter(t => t.type === 'expense' && !t.projectId && isOtherExpense(t)).reduce((sum, t) => sum + t.amount, 0), [filteredTransactions]);
   const monthOtherExpenseBreakdown = useMemo(() => {
     let otherPeople = 0;
+    let capital = 0;
     let own = 0;
     filteredTransactions.forEach(t => {
       if (t.type !== 'expense' || t.projectId || !isOtherExpense(t)) return;
       if (isOtherPeopleExpense(t)) {
         otherPeople += t.amount;
+      } else if (t.expenseType === 'capital') {
+        capital += t.amount;
       } else {
         own += t.amount;
       }
     });
-    return { otherPeople, own };
+    return { otherPeople, capital, own };
   }, [filteredTransactions]);
   const monthExpense = useMemo(() => filteredTransactions.filter(t => t.type === 'expense' && !t.projectId).reduce((sum, t) => sum + t.amount, 0), [filteredTransactions]);
   // calendarMonthExpense ใช้ filteredTransactions เพื่อให้ CC หลังวันที่ 19 ถูกตัดออกจากเดือนนี้
@@ -1294,6 +1298,10 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                   <span style={{ fontWeight: 700, color: '#e5e7eb' }}>฿ {formatMoney(monthOtherExpenseBreakdown.otherPeople)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                  <span style={{ color: '#9ca3af' }}>💼 เงินทุน</span>
+                  <span style={{ fontWeight: 700, color: '#c084fc' }}>฿ {formatMoney(monthOtherExpenseBreakdown.capital)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
                   <span style={{ color: '#9ca3af' }}>👤 ของเรา (ไม่ได้เอาเงินเดือนจ่าย)</span>
                   <span style={{ fontWeight: 700, color: '#e5e7eb' }}>฿ {formatMoney(monthOtherExpenseBreakdown.own)}</span>
                 </div>
@@ -1433,35 +1441,55 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                           <label className="text-sm font-medium text-gray-300 mb-1.5 flex items-center justify-between">
                             <span>ประเภทรายจ่าย</span>
                             <span className="text-[11px] text-muted">
-                              {expenseType === 'normal' ? '✓ จ่ายจากเงินเดือนรอบบิลนี้' : '✓ ไม่ได้เอาเงินเดือนจ่าย'}
+                              {expenseType === 'normal'
+                                ? '✓ จ่ายจากเงินเดือนรอบบิลนี้'
+                                : expenseType === 'capital'
+                                ? '✓ รายจ่ายเงินทุน (ไม่หักเงินเดือน)'
+                                : '✓ ไม่ได้เอาเงินเดือนจ่าย'}
                             </span>
                           </label>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-3 gap-2">
                             <button
                               type="button"
                               onClick={() => setExpenseType('normal')}
-                              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-2 ${expenseType === 'normal'
+                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'normal'
                                   ? 'bg-red-500/20 border-red-500 text-red-400 font-bold shadow-[0_0_12px_rgba(239,68,68,0.3)]'
                                   : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
                                 }`}
                             >
-                              <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'normal' ? 'border-red-400' : 'border-gray-500'}`}>
-                                {expenseType === 'normal' && <span className="w-2 h-2 rounded-full bg-red-400"></span>}
+                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'normal' ? 'border-red-400' : 'border-gray-500'}`}>
+                                {expenseType === 'normal' && <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span>}
                               </span>
-                              <span>รายจ่ายปกติ (default)</span>
+                              <span className="truncate">รายจ่ายปกติ</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setExpenseType('other')}
-                              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-2 ${expenseType === 'other'
+                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'other'
                                   ? 'bg-amber-500/20 border-amber-500 text-amber-400 font-bold shadow-[0_0_12px_rgba(245,158,11,0.3)]'
                                   : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
                                 }`}
                             >
-                              <span className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'other' ? 'border-amber-400' : 'border-gray-500'}`}>
-                                {expenseType === 'other' && <span className="w-2 h-2 rounded-full bg-amber-400"></span>}
+                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'other' ? 'border-amber-400' : 'border-gray-500'}`}>
+                                {expenseType === 'other' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>}
                               </span>
-                              <span>รายจ่ายอื่นๆ</span>
+                              <span className="truncate">รายจ่ายอื่นๆ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpenseType('capital');
+                                if (isGrowAccountId(selectedSourceAccountId)) setSourceSubAccount('capital');
+                              }}
+                              className={`py-2 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-medium transition-all border flex items-center justify-center gap-1.5 ${expenseType === 'capital'
+                                  ? 'bg-purple-500/20 border-purple-500 text-purple-300 font-bold shadow-[0_0_12px_rgba(168,85,247,0.3)]'
+                                  : 'bg-slate-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+                                }`}
+                            >
+                              <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${expenseType === 'capital' ? 'border-purple-400' : 'border-gray-500'}`}>
+                                {expenseType === 'capital' && <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>}
+                              </span>
+                              <span className="truncate">เงินทุน</span>
                             </button>
                           </div>
                         </div>
@@ -1668,6 +1696,7 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                     <option value="income_refund">เงินโอนคืน (คนอื่นโอนคืน)</option>
                     <option value="expense_normal">รายจ่ายปกติ (จากเงินเดือน)</option>
                     <option value="expense_other">รายจ่ายอื่นๆ (ไม่ได้เอาเงินเดือนจ่าย)</option>
+                    <option value="expense_capital">💼 เงินทุน</option>
                     <option value="expense_cash">จ่ายปกติ (เงินสด/โอน)</option>
                     <option value="credit_card">💳 บัตรเครดิต</option>
                     <option value="shopee">🧡 ช้อปปี้</option>
@@ -1718,6 +1747,11 @@ function SmartSaverApp({ profileName = 'ปัณด้า', seedAccounts = null
                           {tx.type === 'expense' && tx.expenseType === 'other' && (
                             <span className="text-[11px] text-amber-400 border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 rounded print:text-amber-700 whitespace-nowrap font-medium">
                               รายจ่ายอื่นๆ
+                            </span>
+                          )}
+                          {tx.type === 'expense' && tx.expenseType === 'capital' && (
+                            <span className="text-[11px] text-purple-300 border border-purple-400/40 bg-purple-400/10 px-1.5 py-0.5 rounded print:text-purple-700 whitespace-nowrap font-medium">
+                              เงินทุน
                             </span>
                           )}
                           {tx.type === 'expense' && tx.projectId && (
